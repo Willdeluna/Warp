@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>MYCELIUM ⟁ TUNNEL</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&family=Rajdhani:wght@300;500;700&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --panel:rgba(8,2,20,0.85); --border:rgba(180,120,255,0.25);
+  --accent:#ff66ee; --accent2:#66e6ff; --gold:#ffd966; --text:#c8a8ff; --label:#7a5aa0;
+}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;color:var(--text);font-family:'Rajdhani',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+#three-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block;touch-action:none}
+
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:18;
+  background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,0.65) 100%)}
+
+/* COLLAPSE — hides every UI element when body has class .clean */
+#cleanToggle{position:fixed;top:14px;right:14px;z-index:40;
+  background:rgba(8,2,20,0.85);border:1px solid var(--border);
+  color:var(--accent);width:42px;height:42px;border-radius:50%;
+  font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-family:'Philosopher';transition:all 0.2s}
+#cleanToggle:hover{background:rgba(255,102,238,0.25);box-shadow:0 0 16px rgba(255,102,238,0.5);color:#fff}
+body.clean #hud,
+body.clean #meter,
+body.clean #actions,
+body.clean #throttle,
+body.clean #fxStrip,
+body.clean #layerStack,
+body.clean #panel{opacity:0;pointer-events:none;transition:opacity 0.4s}
+body.clean #cleanToggle{opacity:0.3}
+body.clean #cleanToggle:hover{opacity:1}
+#hud,#meter,#actions,#throttle,#fxStrip,#layerStack,#panel{transition:opacity 0.4s}
+
+#hud{position:fixed;top:14px;left:18px;z-index:25;font-family:'Philosopher',serif;
+  font-size:17px;letter-spacing:0.3em;color:var(--accent);
+  text-shadow:0 0 12px rgba(255,102,238,0.6);pointer-events:none}
+#hud small{display:block;font-family:'Rajdhani';font-size:9px;letter-spacing:0.4em;
+  color:var(--label);margin-top:2px}
+
+#effectName{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:25;
+  font-family:'Philosopher',serif;font-size:13px;letter-spacing:0.5em;
+  color:var(--gold);text-shadow:0 0 12px rgba(255,217,102,0.7);
+  opacity:0;transition:opacity 1.2s;text-align:center;pointer-events:none}
+#effectName.show{opacity:1}
+#effectName small{display:block;font-family:'Rajdhani';font-size:8px;
+  letter-spacing:0.4em;color:var(--accent2);margin-top:4px;opacity:0.7}
+
+#whisper{position:fixed;top:55%;left:50%;transform:translate(-50%,-50%);z-index:25;
+  font-family:'Philosopher',serif;font-style:italic;font-size:15px;letter-spacing:0.15em;
+  color:#fff;text-shadow:0 0 16px var(--accent);text-align:center;
+  opacity:0;transition:opacity 1.2s;pointer-events:none;max-width:75%}
+#whisper.show{opacity:0.85}
+
+#meter{position:fixed;bottom:14px;left:18px;z-index:25;font-family:'Rajdhani';
+  font-size:10px;letter-spacing:0.3em;color:var(--gold);pointer-events:none}
+#meter .big{font-family:'Philosopher';font-size:20px;letter-spacing:0.1em;color:var(--accent);display:block;line-height:1}
+#meter small{display:block;font-size:7px;color:var(--label);letter-spacing:0.4em;margin-top:4px}
+
+#slidepad{position:fixed;inset:0;z-index:5;touch-action:none}
+#slideTrail{position:fixed;width:60px;height:60px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,102,238,0.5),transparent 70%);
+  pointer-events:none;z-index:15;opacity:0;transition:opacity 0.4s;
+  margin:-30px 0 0 -30px;mix-blend-mode:screen}
+#slideTrail.active{opacity:1}
+
+#actions{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:28;
+  display:flex;flex-direction:column;gap:8px}
+.action-btn{background:rgba(8,2,20,0.8);border:1px solid var(--border);
+  color:var(--accent);width:44px;height:44px;border-radius:50%;
+  font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-family:'Philosopher';transition:all 0.2s}
+.action-btn:hover,.action-btn.on{background:rgba(255,102,238,0.25);
+  box-shadow:0 0 16px rgba(255,102,238,0.5);color:#fff}
+
+#layerStack{position:fixed;right:14px;top:64px;z-index:28;
+  display:flex;flex-direction:column;gap:6px}
+.layer-btn{background:rgba(8,2,20,0.8);border:1px solid var(--border);
+  color:var(--text);padding:8px 12px;border-radius:18px;
+  font-family:'Rajdhani';font-size:10px;letter-spacing:0.2em;cursor:pointer;
+  text-transform:uppercase;display:flex;align-items:center;gap:6px;min-width:120px;
+  transition:all 0.2s}
+.layer-btn .dot{width:8px;height:8px;border-radius:50%;background:#444;transition:all 0.2s}
+.layer-btn.on{color:#fff;border-color:var(--accent);background:rgba(255,102,238,0.2)}
+.layer-btn.on .dot{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+
+#fxStrip{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:28;
+  display:flex;gap:4px;padding:6px;background:rgba(8,2,20,0.7);
+  border:1px solid var(--border);border-radius:30px;backdrop-filter:blur(10px);
+  max-width:90vw;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fx-btn{background:transparent;border:none;color:var(--text);
+  font-family:'Philosopher';font-size:10px;letter-spacing:0.2em;
+  padding:8px 12px;cursor:pointer;text-transform:uppercase;border-radius:20px;
+  white-space:nowrap;transition:all 0.2s}
+.fx-btn.on{background:rgba(255,102,238,0.35);color:#fff;
+  box-shadow:0 0 12px rgba(255,102,238,0.5)}
+
+#throttle{position:fixed;right:14px;bottom:80px;
+  width:42px;height:160px;z-index:28;
+  background:linear-gradient(to top,rgba(8,2,20,0.7),rgba(255,102,238,0.15));
+  border:1px solid var(--border);border-radius:21px;touch-action:none;overflow:hidden}
+#throttle .fill{position:absolute;left:0;right:0;bottom:0;
+  background:linear-gradient(to top,#aa00ff,#ff66ee,#ffd966);
+  box-shadow:0 0 16px var(--accent)}
+#throttle .lbl{position:absolute;top:-22px;left:50%;transform:translateX(-50%);
+  font-size:8px;letter-spacing:0.3em;color:var(--label)}
+#throttle .val{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);
+  font-size:9px;letter-spacing:0.2em;color:var(--gold);font-family:'Rajdhani';font-weight:700}
+
+#panel{position:fixed;top:0;right:0;bottom:0;width:280px;z-index:35;
+  background:var(--panel);border-left:1px solid var(--border);
+  backdrop-filter:blur(12px);overflow-y:auto;padding:18px 16px 80px;
+  transition:transform 0.35s cubic-bezier(.7,0,.3,1);transform:translateX(100%)}
+#panel.open{transform:translateX(0)}
+#panel h2{font-family:'Philosopher',serif;font-size:11px;letter-spacing:0.4em;
+  color:var(--accent2);margin:18px 0 8px;padding-bottom:4px;
+  border-bottom:1px solid var(--border);text-transform:uppercase}
+#panel h2:first-child{margin-top:0}
+.row{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+.row label{color:var(--label);text-transform:uppercase;font-size:9px;letter-spacing:0.2em}
+.row .val{color:var(--gold);font-family:'Rajdhani';font-weight:500;font-size:10px}
+input[type=range]{width:100%;margin:2px 0 6px;accent-color:var(--accent);height:3px}
+.btn{display:inline-block;background:rgba(180,120,255,0.1);
+  border:1px solid var(--border);color:var(--text);
+  font-family:'Rajdhani';font-size:10px;letter-spacing:0.2em;
+  padding:6px 10px;margin:2px;cursor:pointer;text-transform:uppercase;border-radius:2px}
+.btn:hover{background:rgba(255,102,238,0.2);color:#fff;border-color:var(--accent)}
+.btn.on{background:rgba(255,102,238,0.3);border-color:var(--accent);color:#fff;
+  box-shadow:0 0 12px rgba(255,102,238,0.4)}
+.btn-grid{display:flex;flex-wrap:wrap;gap:2px;margin:4px 0}
+
+#veil{position:fixed;inset:0;z-index:60;background:#000;
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  gap:14px;transition:opacity 1.5s;padding:20px}
+#veil.gone{opacity:0;pointer-events:none}
+#veil h1{font-family:'Philosopher',serif;font-size:28px;letter-spacing:0.5em;
+  color:var(--accent);text-shadow:0 0 20px rgba(255,102,238,0.6);text-align:center}
+#veil p{font-size:11px;letter-spacing:0.4em;color:var(--label);text-align:center;max-width:90%;line-height:1.6}
+#veil .controls{font-size:10px;letter-spacing:0.25em;color:var(--accent2);text-align:center;margin-top:8px;line-height:1.8}
+#enterBtn{background:transparent;border:1px solid var(--accent);
+  color:var(--accent);padding:14px 40px;font-family:'Philosopher';
+  font-size:14px;letter-spacing:0.4em;cursor:pointer;margin-top:14px}
+#enterBtn:hover{background:var(--accent);color:#000;box-shadow:0 0 40px rgba(255,102,238,0.8)}
+
+.pulse{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:0.5}50%{opacity:1}}
+</style>
+</head>
+<body>
+
+<div id="veil">
+  <h1>MYCELIUM ⟁ TUNNEL</h1>
+  <p class="pulse">flowing liquid · winding curves<br>4D presences · neural threads</p>
+  <div class="controls">
+    ◢ DRAG · slide through liquid<br>
+    ◢ THROTTLE · current strength<br>
+    ◢ EFFECTS · psychedelic modes<br>
+    ◢ LAYERS · toggle 4D / mycelium / bubbles
+  </div>
+  <button id="enterBtn">DESCEND</button>
+</div>
+
+<canvas id="three-canvas"></canvas>
+<div id="vignette"></div>
+<div id="slidepad"></div>
+<div id="slideTrail"></div>
+
+<button id="cleanToggle" title="Hide / show UI">⊟</button>
+
+<div id="hud">MYCELIUM ⟁ TUNNEL<small id="hudSub">flowing</small></div>
+<div id="effectName"></div>
+<div id="whisper"></div>
+<div id="meter">
+  <span class="big" id="meterBig">0.0</span>
+  <small>flow rate</small>
+</div>
+
+<div id="layerStack">
+  <button class="layer-btn on" data-layer="bubbles"><span class="dot"></span>BUBBLES</button>
+  <button class="layer-btn on" data-layer="polytopes"><span class="dot"></span>4D PRESENCES</button>
+  <button class="layer-btn on" data-layer="mycelium"><span class="dot"></span>MYCELIUM</button>
+  <button class="layer-btn on" data-layer="curves"><span class="dot"></span>CURVING PATH</button>
+</div>
+
+<div id="actions">
+  <button class="action-btn" id="btnRandom" title="Surprise me">🎲</button>
+  <button class="action-btn" id="btnPalette" title="Cycle palette">🎨</button>
+  <button class="action-btn" id="btnPause" title="Pause">⏸</button>
+  <button class="action-btn" id="btnSettings" title="Settings">⚙</button>
+</div>
+
+<div id="throttle">
+  <div class="lbl">flow</div>
+  <div class="fill" id="throttleFill" style="height:50%"></div>
+  <div class="val" id="throttleVal">0.50</div>
+</div>
+
+<div id="fxStrip">
+  <button class="fx-btn" data-fx="flow">FLOW</button>
+  <button class="fx-btn on" data-fx="vein">VEINS</button>
+  <button class="fx-btn" data-fx="bloom">BLOOM</button>
+  <button class="fx-btn" data-fx="caustic">CAUSTIC</button>
+  <button class="fx-btn" data-fx="fractal">FRACTAL</button>
+  <button class="fx-btn" data-fx="kaleido">KALEIDO</button>
+  <button class="fx-btn" data-fx="cellular">CELLS</button>
+  <button class="fx-btn" data-fx="ripple">RIPPLE</button>
+  <button class="fx-btn" data-fx="plasma">PLASMA</button>
+  <button class="fx-btn" data-fx="storm">STORM</button>
+</div>
+
+<div id="panel">
+  <h2>⟁ Tunnel</h2>
+  <div class="row"><label>Radius</label><span class="val" id="vRad">1.0</span></div>
+  <input type="range" id="rad" min="0.3" max="2.5" step="0.05" value="1.0">
+  <div class="row"><label>Wall Wave</label><span class="val" id="vWave">1.2</span></div>
+  <input type="range" id="wave" min="0" max="3" step="0.05" value="1.2">
+  <div class="row"><label>Wave Speed</label><span class="val" id="vWspd">1.0</span></div>
+  <input type="range" id="wspd" min="0" max="4" step="0.05" value="1.0">
+  <div class="row"><label>Twist</label><span class="val" id="vTwist">0.6</span></div>
+  <input type="range" id="twist" min="0" max="3" step="0.05" value="0.6">
+
+  <h2>🌀 Path Mode</h2>
+  <div class="btn-grid" id="pathModes">
+    <button class="btn on" data-pmode="random">RANDOM</button>
+    <button class="btn" data-pmode="figure8">FIGURE 8</button>
+    <button class="btn" data-pmode="trefoil">TREFOIL</button>
+    <button class="btn" data-pmode="circle">CIRCLE</button>
+    <button class="btn" data-pmode="lemniscate">LEMNISCATE</button>
+    <button class="btn" data-pmode="spiral">SPIRAL</button>
+    <button class="btn" data-pmode="straight">STRAIGHT</button>
+  </div>
+  <div class="row"><label>Curve Strength</label><span class="val" id="vCstr">1.5</span></div>
+  <input type="range" id="cstr" min="0" max="4" step="0.05" value="1.5">
+  <div class="row"><label>Curve Speed</label><span class="val" id="vCspd">1.0</span></div>
+  <input type="range" id="cspd" min="0" max="3" step="0.05" value="1.0">
+  <div class="row"><label>Curve Scale</label><span class="val" id="vCvar">1.0</span></div>
+  <input type="range" id="cvar" min="0.2" max="3" step="0.05" value="1.0">
+
+  <h2>👁 Layer Opacity</h2>
+  <div class="row"><label>Bubbles</label><span class="val" id="vOpBub">1.0</span></div>
+  <input type="range" id="opBub" min="0" max="1" step="0.02" value="1.0">
+  <div class="row"><label>4D Presences</label><span class="val" id="vOpP4d">1.0</span></div>
+  <input type="range" id="opP4d" min="0" max="1" step="0.02" value="1.0">
+  <div class="row"><label>Mycelium</label><span class="val" id="vOpMyc">1.0</span></div>
+  <input type="range" id="opMyc" min="0" max="1" step="0.02" value="1.0">
+  <div class="row"><label>Liquid Tunnel</label><span class="val" id="vOpLiq">1.0</span></div>
+  <input type="range" id="opLiq" min="0" max="1" step="0.02" value="1.0">
+
+  <h2>🌈 Liquid</h2>
+  <div class="row"><label>Iridescence</label><span class="val" id="vIrid">1.3</span></div>
+  <input type="range" id="irid" min="0" max="2" step="0.05" value="1.3">
+  <div class="row"><label>Hue Cycle</label><span class="val" id="vHue">1.0</span></div>
+  <input type="range" id="hue" min="0" max="4" step="0.05" value="1.0">
+  <div class="row"><label>Brightness</label><span class="val" id="vBri">1.0</span></div>
+  <input type="range" id="bri" min="0" max="2" step="0.05" value="1.0">
+  <div class="row"><label>Glow</label><span class="val" id="vGlow">0.8</span></div>
+  <input type="range" id="glow" min="0" max="2" step="0.05" value="0.8">
+
+  <h2>⬢ 4D Presences</h2>
+  <div class="row"><label>Count</label><span class="val" id="vP4d">8</span></div>
+  <input type="range" id="p4d" min="0" max="20" step="1" value="8">
+  <div class="row"><label>Size</label><span class="val" id="vP4dSz">1.0</span></div>
+  <input type="range" id="p4dSz" min="0.3" max="3" step="0.05" value="1.0">
+  <div class="row"><label>4D Rotation</label><span class="val" id="vP4dRot">1.0</span></div>
+  <input type="range" id="p4dRot" min="0" max="3" step="0.05" value="1.0">
+
+  <h2>🧬 Mycelium Network</h2>
+  <div class="row"><label>Nodes</label><span class="val" id="vMyc">100</span></div>
+  <input type="range" id="myc" min="0" max="200" step="5" value="100">
+  <div class="row"><label>Pulse Speed</label><span class="val" id="vMpls">1.0</span></div>
+  <input type="range" id="mpls" min="0" max="3" step="0.05" value="1.0">
+  <div class="row"><label>Connection Range</label><span class="val" id="vMrng">1.4</span></div>
+  <input type="range" id="mrng" min="0.3" max="2.5" step="0.05" value="1.4">
+
+  <h2>✦ Bubbles</h2>
+  <div class="row"><label>Density</label><span class="val" id="vBub">500</span></div>
+  <input type="range" id="bub" min="0" max="2000" step="50" value="500">
+  <div class="row"><label>Size</label><span class="val" id="vBsz">1.0</span></div>
+  <input type="range" id="bsz" min="0.2" max="3" step="0.05" value="1.0">
+
+  <h2>📷 Camera</h2>
+  <div class="row"><label>FOV</label><span class="val" id="vFov">85</span></div>
+  <input type="range" id="fov" min="40" max="140" step="1" value="85">
+  <div class="row"><label>Slide Sensitivity</label><span class="val" id="vSlide">1.0</span></div>
+  <input type="range" id="slide" min="0.2" max="3" step="0.05" value="1.0">
+
+  <div class="btn-grid" style="margin-top:14px">
+    <button class="btn" id="resetBtn">RESET</button>
+    <button class="btn" id="snapBtn">📷 SNAP</button>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+let errCount = 0;
+window.addEventListener('error', e => { errCount++; if(errCount > 5) e.preventDefault(); });
+
+// ──────────────────────────────────────────────────────────
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(85, window.innerWidth/window.innerHeight, 0.05, 200);
+camera.position.set(0, 0, 0);
+
+// ──────────────────────────────────────────────────────────
+const state = {
+  rad: 1.0, wave: 1.2, wspd: 1.0, twist: 0.6,
+  cstr: 1.5, cspd: 1.0, cvar: 1.0,
+  pathMode: 'random',
+  irid: 1.3, hue: 1.0, sat: 1.2, bri: 1.0, glow: 0.8,
+  p4d: 8, p4dSz: 1.0, p4dRot: 1.0,
+  myc: 100, mpls: 1.0, mrng: 1.4,
+  bub: 500, bsz: 1.0,
+  fov: 85, slide: 1.0,
+  fx: 'vein', throttle: 0.5, paused: false,
+  paletteIdx: 0,
+  layers: { bubbles:true, polytopes:true, mycelium:true, curves:true },
+  opacity: { bub:1.0, p4d:1.0, myc:1.0, liq:1.0 }
+};
+
+const palettes = [
+  ['psyche', [[1.0,0.0,1.0],[0.0,1.0,1.0],[1.0,1.0,0.0]]],
+  ['solar',  [[1.0,0.84,0.0],[1.0,0.33,0.0],[1.0,0.67,1.0]]],
+  ['ocean',  [[0.0,0.87,1.0],[0.0,0.27,1.0],[0.53,1.0,1.0]]],
+  ['forest', [[0.0,1.0,0.53],[0.53,1.0,0.0],[0.87,1.0,0.53]]],
+  ['rose',   [[1.0,0.0,0.53],[1.0,0.53,0.67],[1.0,0.8,0.87]]],
+  ['violet', [[0.67,0.0,1.0],[1.0,0.0,0.67],[0.87,0.67,1.0]]],
+  ['ice',    [[0.53,0.8,1.0],[1.0,1.0,1.0],[0.67,0.93,1.0]]],
+  ['fire',   [[1.0,0.2,0.0],[1.0,0.8,0.0],[1.0,0.53,0.0]]]
+];
+
+const effectMap = {
+  flow:0, bloom:1, caustic:2, fractal:3, kaleido:4,
+  vein:5, cellular:6, ripple:7, plasma:8, storm:9
+};
+const effectInfo = {
+  flow:     {name:'FLOW',     sub:'gentle current · base liquid'},
+  bloom:    {name:'BLOOM',    sub:'volumetric petals · soft burst'},
+  caustic:  {name:'CAUSTIC',  sub:'underwater light · refractions'},
+  fractal:  {name:'FRACTAL',  sub:'infinite zoom · escape-time'},
+  kaleido:  {name:'KALEIDO',  sub:'mirrored symmetries · sacred'},
+  vein:     {name:'VEINS',    sub:'organic capillaries · alive'},
+  cellular: {name:'CELLS',    sub:'voronoi membranes · biology'},
+  ripple:   {name:'RIPPLE',   sub:'interference waves · pond'},
+  plasma:   {name:'PLASMA',   sub:'demoscene classic · waves'},
+  storm:    {name:'STORM',    sub:'chaotic energy · prism flux'}
+};
+
+const whispers = [
+  "the network knows you", "the mycelium remembers", "you are a thought of the tunnel",
+  "shapes leaning closer", "the inside of light", "a chord that lasts forever",
+  "geometry breathing", "everything connects", "you have been here always",
+  "the threads conspire kindly", "form before name", "the room behind seeing",
+  "softness as a force", "your hand on the river", "no edges anywhere",
+  "presences acknowledge presence", "the field hums", "spores of memory"
+];
+
+// ──────────────────────────────────────────────────────────
+// LIQUID TUNNEL SHADER — with curving path warp
+// ──────────────────────────────────────────────────────────
+const liquidVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position,1.0); }`;
+
+const liquidFrag = `
+precision highp float;
+varying vec2 vUv;
+
+uniform float uTime, uAspect, uThrottle;
+uniform vec2  uSlide, uSlideVel;
+uniform float uRad, uWave, uWspd, uTwist;
+uniform float uCurveX, uCurveY;   // current path offset
+uniform float uIrid, uHue, uSat, uBri, uGlow;
+uniform int   uFx;
+uniform vec3  uColA, uColB, uColC;
+
+vec3 hsv2rgb(vec3 c){
+  vec3 p = abs(fract(c.xxx + vec3(0.0,2.0/3.0,1.0/3.0))*6.0-3.0);
+  return c.z * mix(vec3(1.0), clamp(p-1.0,0.0,1.0), c.y);
+}
+mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+float noise2(vec2 p){
+  vec2 i=floor(p), f=fract(p);
+  vec2 u=f*f*(3.0-2.0*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),u.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x), u.y);
+}
+float fbm(vec2 p){
+  float v=0.0,a=0.5;
+  for(int i=0;i<5;i++){ v+=a*noise2(p); p=rot(0.5)*p*2.0; a*=0.5; }
+  return v;
+}
+vec2 voronoi(vec2 p){
+  vec2 g=floor(p), f=fract(p);
+  float d=8.0; vec2 cell=vec2(0);
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    vec2 o=vec2(x,y);
+    vec2 r=vec2(hash(g+o), hash(g+o+12.34));
+    vec2 v=o+r-f;
+    float dd=dot(v,v);
+    if(dd<d){ d=dd; cell=g+o; }
+  }
+  return vec2(sqrt(d), hash(cell));
+}
+vec2 kaleidoFold(vec2 p, float n){
+  float a=atan(p.y,p.x); float r=length(p);
+  float seg=6.2831853/n; a=mod(a,seg);
+  if(a>seg*0.5) a=seg-a;
+  return vec2(cos(a),sin(a))*r;
+}
+
+void main(){
+  vec2 uv = vUv * 2.0 - 1.0;
+  uv.x *= uAspect;
+  
+  // ─── CURVING PATH ───
+  // The tunnel curves — we offset the UV so the tunnel axis bends.
+  // This makes the user feel like they're going around bends.
+  uv.x -= uCurveX;
+  uv.y -= uCurveY;
+  
+  // Slide offset
+  uv -= uSlide * 0.6;
+  
+  float r = length(uv);
+  float ang = atan(uv.y, uv.x);
+  
+  // Depth coord — classic tunnel
+  float z = uTime * uWspd * (0.6 + uThrottle*0.8) + 0.5/max(r*uRad, 0.05);
+  
+  // Twist + curving makes spirals
+  ang += uTwist * sin(z*0.3 + uTime*0.2);
+  ang += uSlideVel.x * 0.5;
+  z += uSlideVel.y * 1.0;
+  
+  vec2 wall = vec2(ang*1.5, z);
+  
+  float liquid = fbm(wall*1.5 + vec2(uTime*0.3, uTime*0.4)*uWspd);
+  float liquid2 = fbm(wall*0.7 - vec2(uTime*0.2, uTime*0.5));
+  
+  float displace = sin(z*2.0 + uTime*1.5)*0.1*uWave
+                 + sin(ang*5.0 - uTime*0.8)*0.08*uWave
+                 + liquid*0.15*uWave;
+  
+  float walldist = r + displace*0.3;
+  
+  vec3 base = mix(uColA, uColB, liquid);
+  base = mix(base, uColC, liquid2*0.7);
+  vec3 col = base;
+  
+  // ─── EFFECTS ───
+  if(uFx == 0){
+    float h = fract(z*0.04 + uTime*0.08*uHue + ang*0.1 + liquid*0.3);
+    vec3 iri = hsv2rgb(vec3(h, uSat*0.9, 1.0));
+    col = mix(base, iri, uIrid*0.6);
+  } else if(uFx == 1){
+    float petals = abs(sin(ang*6.0 + z*0.2 + uTime*0.3));
+    float bloom = exp(-r*2.0) + petals*exp(-r*1.2)*0.6;
+    float h = fract(ang/6.2831853 + uTime*0.1*uHue + liquid*0.2);
+    vec3 petal = hsv2rgb(vec3(h, 0.95, 1.0));
+    col = mix(base*0.3, petal, bloom*uIrid);
+    col += vec3(1.0,0.9,1.0)*exp(-r*4.0)*uBri*0.6;
+  } else if(uFx == 2){
+    float c1 = sin(wall.x*4.0 + uTime*1.2 + fbm(wall*3.0+uTime*0.5)*4.0);
+    float c2 = cos(wall.y*3.0 - uTime*0.8 + fbm(wall*2.0-uTime*0.3)*3.0);
+    float caustic = pow(max(0.0, c1*c2), 2.0);
+    float h = fract(z*0.06 + uTime*0.15*uHue);
+    vec3 light = hsv2rgb(vec3(h, 0.7, 1.0));
+    col = base*0.6 + light*caustic*1.5*uIrid;
+  } else if(uFx == 3){
+    vec2 c = wall*0.3 + vec2(sin(uTime*0.1)*0.4, cos(uTime*0.13)*0.4);
+    vec2 zp = vec2(0.0);
+    float iter = 0.0;
+    for(int i=0;i<24;i++){
+      zp = vec2(zp.x*zp.x - zp.y*zp.y, 2.0*zp.x*zp.y) + c;
+      if(dot(zp,zp) > 4.0) break;
+      iter += 1.0;
+    }
+    float f = iter/24.0;
+    float h = fract(f*2.0 + uTime*0.1*uHue);
+    vec3 frc = hsv2rgb(vec3(h, 0.9, 1.0));
+    col = mix(vec3(0.05,0.0,0.1), frc, f*uIrid);
+    col += base*(1.0-f)*0.3;
+  } else if(uFx == 4){
+    vec2 kp = kaleidoFold(uv*(1.5 + sin(uTime*0.3)*0.3), 8.0 + sin(uTime*0.2)*2.0);
+    kp *= rot(uTime*0.2);
+    float kf = fbm(kp*2.5 + uTime*0.2);
+    float h = fract(kf + uTime*0.1*uHue);
+    col = hsv2rgb(vec3(h, 0.95, 1.0))*uIrid;
+    col = mix(base, col, 0.85);
+  } else if(uFx == 5){
+    // VEIN — multi-scale capillary network
+    float n1 = fbm(wall*2.0 + uTime*0.2);
+    float n2 = fbm(wall*4.0 - uTime*0.15);
+    float n3 = fbm(wall*8.0 + uTime*0.4);
+    float v1 = 1.0 - smoothstep(0.0, 0.04, abs(n1 - 0.5));
+    float v2 = 1.0 - smoothstep(0.0, 0.05, abs(n2 - 0.5));
+    float v3 = 1.0 - smoothstep(0.0, 0.07, abs(n3 - 0.5));
+    float vein = v1 + v2*0.6 + v3*0.3;
+    float h = fract(n1*0.5 + uTime*0.08*uHue);
+    vec3 vc = hsv2rgb(vec3(h, 0.85, 1.0));
+    col = base*0.35 + vc*vein*uIrid*1.4;
+    // pulse along the veins
+    col += vc * vein * sin(uTime*3.0 + n1*12.0)*0.3*uGlow;
+  } else if(uFx == 6){
+    vec2 vo = voronoi(wall*1.5 + uTime*0.3);
+    float edge = smoothstep(0.0, 0.08, vo.x) * smoothstep(0.4, 0.0, vo.x);
+    float h = fract(vo.y + uTime*0.05*uHue);
+    vec3 cc = hsv2rgb(vec3(h, 0.9, 1.0));
+    col = mix(cc*0.4, cc, edge)*uIrid;
+    col = mix(base*0.5, col, 0.85);
+  } else if(uFx == 7){
+    vec2 c1 = vec2(0.5, 0.3) + uSlide*0.5;
+    vec2 c2 = vec2(-0.4,-0.2) - uSlide*0.4;
+    float d1 = length(uv-c1);
+    float d2 = length(uv-c2);
+    float r1 = sin(d1*20.0 - uTime*3.0);
+    float r2 = sin(d2*18.0 - uTime*2.5);
+    float ripple = (r1+r2)*0.5;
+    float h = fract(ripple*0.3 + z*0.04 + uTime*0.1*uHue);
+    vec3 rc = hsv2rgb(vec3(h, 0.85, 1.0));
+    col = mix(base, rc, abs(ripple)*uIrid);
+  } else if(uFx == 8){
+    float p = sin(wall.x*2.0 + uTime)
+            + sin(wall.y*2.5 + uTime*1.3)
+            + sin((wall.x+wall.y)*1.5 + uTime*0.7)
+            + sin(sqrt(wall.x*wall.x+wall.y*wall.y)*3.0 + uTime*0.9);
+    p *= 0.25;
+    float h = fract(p*0.5 + uTime*0.1*uHue);
+    col = hsv2rgb(vec3(h, 0.95, 1.0))*uIrid;
+    col = mix(base, col, 0.85);
+  } else if(uFx == 9){
+    float chaos = fbm(wall*3.0 + uTime*2.0);
+    float bolt = pow(chaos, 4.0);
+    float flick = sin(uTime*12.0 + chaos*20.0)*0.5+0.5;
+    float h = fract(chaos*0.7 + uTime*0.3*uHue);
+    vec3 sc = hsv2rgb(vec3(h, 1.0, 1.0));
+    col = sc*bolt*flick*uIrid*1.5;
+    col += hsv2rgb(vec3(fract(h+0.5),0.8,1.0))*(1.0-flick)*0.4;
+    col = mix(base*0.3, col, 0.9);
+  }
+  
+  float walldark = smoothstep(0.0, 0.15, walldist)*0.6 + 0.4;
+  col *= walldark;
+  col += col*uGlow*0.3*(1.0 - smoothstep(0.0, 0.6, walldist));
+  col *= uBri;
+  col *= smoothstep(1.8, 0.3, r);
+  
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const liquidScene = new THREE.Scene();
+const liquidCam = new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const liquidMat = new THREE.ShaderMaterial({
+  vertexShader: liquidVert,
+  fragmentShader: liquidFrag,
+  uniforms: {
+    uTime:{value:0}, uAspect:{value:window.innerWidth/window.innerHeight},
+    uSlide:{value:new THREE.Vector2(0,0)}, uSlideVel:{value:new THREE.Vector2(0,0)},
+    uThrottle:{value:0.5}, uRad:{value:1.0}, uWave:{value:1.2}, uWspd:{value:1.0}, uTwist:{value:0.6},
+    uCurveX:{value:0}, uCurveY:{value:0},
+    uIrid:{value:1.3}, uHue:{value:1.0}, uSat:{value:1.2}, uBri:{value:1.0}, uGlow:{value:0.8},
+    uFx:{value:5},  // start on VEIN
+    uColA:{value:new THREE.Vector3(...palettes[0][1][0])},
+    uColB:{value:new THREE.Vector3(...palettes[0][1][1])},
+    uColC:{value:new THREE.Vector3(...palettes[0][1][2])}
+  }
+});
+liquidScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2), liquidMat));
+
+// Palette interp
+const curColA = new THREE.Vector3(...palettes[0][1][0]);
+const curColB = new THREE.Vector3(...palettes[0][1][1]);
+const curColC = new THREE.Vector3(...palettes[0][1][2]);
+const tgtColA = curColA.clone();
+const tgtColB = curColB.clone();
+const tgtColC = curColC.clone();
+function setPalette(idx){
+  state.paletteIdx = ((idx % palettes.length) + palettes.length) % palettes.length;
+  tgtColA.set(...palettes[state.paletteIdx][1][0]);
+  tgtColB.set(...palettes[state.paletteIdx][1][1]);
+  tgtColC.set(...palettes[state.paletteIdx][1][2]);
+}
+function getPalCol(idx){
+  const arr = palettes[state.paletteIdx][1][idx % 3];
+  return new THREE.Color(arr[0], arr[1], arr[2]);
+}
+
+// ──────────────────────────────────────────────────────────
+// PATH SYSTEM — parametric curves (figure 8, trefoil, etc) + random mode
+// ──────────────────────────────────────────────────────────
+const path = {
+  curX: 0, curY: 0,         // current shader offset
+  tgtX: 0, tgtY: 0,         // random-mode target
+  retargetIn: 0,
+  phase: 0                  // time-parameter for parametric modes
+};
+function repickPathTarget(){
+  const v = state.cvar;
+  path.tgtX = (Math.random() - 0.5) * v * 1.4;
+  path.tgtY = (Math.random() - 0.5) * v * 1.0;
+  path.retargetIn = 3 + Math.random() * 6;
+}
+repickPathTarget();
+
+// Parametric path functions — return desired {x,y} for path.phase value
+const pathFns = {
+  random: () => {
+    // Random uses target-based easing in update loop
+    return {x: path.tgtX, y: path.tgtY};
+  },
+  figure8: (p) => {
+    // Lissajous 1:2 — classic figure 8
+    return {
+      x: Math.sin(p) * state.cvar,
+      y: Math.sin(p * 2) * 0.5 * state.cvar
+    };
+  },
+  trefoil: (p) => {
+    // Trefoil knot projection (2D shadow)
+    return {
+      x: (Math.sin(p) + 2 * Math.sin(2*p)) * 0.35 * state.cvar,
+      y: (Math.cos(p) - 2 * Math.cos(2*p)) * 0.35 * state.cvar
+    };
+  },
+  circle: (p) => {
+    return {
+      x: Math.cos(p) * state.cvar,
+      y: Math.sin(p) * state.cvar
+    };
+  },
+  lemniscate: (p) => {
+    // Lemniscate of Bernoulli — sideways figure 8
+    const cosp = Math.cos(p);
+    const denom = 1 + Math.sin(p) * Math.sin(p);
+    return {
+      x: (cosp / denom) * state.cvar,
+      y: (Math.sin(p) * cosp / denom) * state.cvar
+    };
+  },
+  spiral: (p) => {
+    // Expanding spiral that wraps
+    const r = ((p * 0.15) % 1.5) * state.cvar;
+    return {
+      x: Math.cos(p * 1.5) * r,
+      y: Math.sin(p * 1.5) * r
+    };
+  },
+  straight: () => ({x:0, y:0})
+};
+
+// ──────────────────────────────────────────────────────────
+// BUBBLES
+// ──────────────────────────────────────────────────────────
+let bubbles;
+function buildBubbles(){
+  if(bubbles){ scene.remove(bubbles); bubbles.geometry.dispose(); bubbles.material.dispose(); }
+  const count = state.bub;
+  if(count === 0){ bubbles = null; return; }
+  const positions = new Float32Array(count*3);
+  const colors = new Float32Array(count*3);
+  const seeds = new Float32Array(count);
+  for(let i=0;i<count;i++){
+    const a = Math.random()*Math.PI*2;
+    const rr = 0.4 + Math.random()*1.8;
+    positions[i*3]   = Math.cos(a)*rr;
+    positions[i*3+1] = Math.sin(a)*rr;
+    positions[i*3+2] = -1 - Math.random()*40;
+    const c = palettes[state.paletteIdx][1][Math.floor(Math.random()*3)];
+    const dim = 0.5 + Math.random()*0.5;
+    colors[i*3]=c[0]*dim; colors[i*3+1]=c[1]*dim; colors[i*3+2]=c[2]*dim;
+    seeds[i] = Math.random();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(positions,3));
+  g.setAttribute('color', new THREE.BufferAttribute(colors,3));
+  g.userData = {seeds, count};
+  const m = new THREE.PointsMaterial({size:0.08*state.bsz, vertexColors:true, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false, sizeAttenuation:true});
+  bubbles = new THREE.Points(g, m);
+  bubbles.visible = state.layers.bubbles;
+  scene.add(bubbles);
+}
+buildBubbles();
+
+// ──────────────────────────────────────────────────────────
+// 4D POLYTOPE PRESENCES
+// ──────────────────────────────────────────────────────────
+function rotate4D(p, t){
+  const cw=Math.cos(t), sw=Math.sin(t);
+  const cz=Math.cos(t*0.7), sz=Math.sin(t*0.7);
+  const cy=Math.cos(t*0.5), sy=Math.sin(t*0.5);
+  let x=p[0]*cw-p[3]*sw, w=p[0]*sw+p[3]*cw;
+  let y=p[1]*cz-p[2]*sz, z=p[1]*sz+p[2]*cz;
+  let x2=x*cy-y*sy, y2=x*sy+y*cy;
+  return [x2, y2, z, w];
+}
+function project4(p){ const d=3.5; const k=d/(d-p[3]); return [p[0]*k, p[1]*k, p[2]*k]; }
+function buildTesseract(){
+  const v=[]; for(let i=0;i<16;i++) v.push([(i&1)?1:-1,(i&2)?1:-1,(i&4)?1:-1,(i&8)?1:-1]);
+  const e=[]; for(let i=0;i<16;i++) for(let j=i+1;j<16;j++){let d=0;for(let k=0;k<4;k++)if(v[i][k]!==v[j][k])d++;if(d===1)e.push([i,j]);}
+  return {verts:v, edges:e};
+}
+function build5Cell(){
+  const s=1/Math.sqrt(5);
+  const v=[[1,1,1,-s],[1,-1,-1,-s],[-1,1,-1,-s],[-1,-1,1,-s],[0,0,0,4*s]];
+  const e=[]; for(let i=0;i<5;i++) for(let j=i+1;j<5;j++) e.push([i,j]);
+  return {verts:v, edges:e};
+}
+function buildCross(){
+  const v=[[1,0,0,0],[-1,0,0,0],[0,1,0,0],[0,-1,0,0],[0,0,1,0],[0,0,-1,0],[0,0,0,1],[0,0,0,-1]];
+  const e=[];
+  for(let i=0;i<8;i++) for(let j=i+1;j<8;j++){
+    let opp=true; for(let k=0;k<4;k++) if(v[i][k]!==-v[j][k]) opp=false;
+    if(!opp) e.push([i,j]);
+  }
+  return {verts:v, edges:e};
+}
+function build24Cell(){
+  const v=[]; const pos=[-1,0,1];
+  for(let a=0;a<3;a++)for(let b=0;b<3;b++)for(let c=0;c<3;c++)for(let d=0;d<3;d++){
+    const vv=[pos[a],pos[b],pos[c],pos[d]];
+    if(vv.filter(x=>x!==0).length===2) v.push(vv);
+  }
+  const e=[];
+  for(let i=0;i<v.length;i++) for(let j=i+1;j<v.length;j++){
+    let d=0; for(let k=0;k<4;k++) d+=(v[i][k]-v[j][k])**2;
+    if(Math.abs(d-2)<0.01) e.push([i,j]);
+  }
+  return {verts:v, edges:e};
+}
+function buildIcosa(){
+  const phi=(1+Math.sqrt(5))/2;
+  const v3=[[-1,phi,0],[1,phi,0],[-1,-phi,0],[1,-phi,0],[0,-1,phi],[0,1,phi],[0,-1,-phi],[0,1,-phi],[phi,0,-1],[phi,0,1],[-phi,0,-1],[-phi,0,1]];
+  const v=v3.map(p=>[p[0]/phi,p[1]/phi,p[2]/phi,0]);
+  const e=[];
+  for(let i=0;i<12;i++) for(let j=i+1;j<12;j++){
+    let d=0; for(let k=0;k<4;k++) d+=(v[i][k]-v[j][k])**2;
+    if(d<2.5) e.push([i,j]);
+  }
+  return {verts:v, edges:e};
+}
+
+const polyDefs = {
+  tesseract: buildTesseract(),
+  cell5: build5Cell(),
+  cell24: build24Cell(),
+  cross: buildCross(),
+  icosa: buildIcosa()
+};
+const polyTypes = Object.keys(polyDefs);
+const MAX_EDGES = Math.max(...polyTypes.map(k => polyDefs[k].edges.length));
+
+class Presence4D {
+  constructor(){
+    this.geo = new THREE.BufferGeometry();
+    this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_EDGES*6), 3));
+    this.mat = new THREE.LineBasicMaterial({color:0xffffff, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false});
+    this.mesh = new THREE.LineSegments(this.geo, this.mat);
+    this.position = new THREE.Vector3();
+    this.respawn(true);
+    scene.add(this.mesh);
+  }
+  respawn(initial){
+    this.type = polyTypes[Math.floor(Math.random()*polyTypes.length)];
+    this.def = polyDefs[this.type];
+    this.spinSeed = Math.random()*Math.PI*2;
+    this.spinSpeed = 0.2 + Math.random()*0.8;
+    this.scale = 0.4 + Math.random()*1.6;
+    this.colIdx = Math.floor(Math.random()*3);
+    
+    if(initial){
+      const a = Math.random()*Math.PI*2;
+      const rr = 0.8 + Math.random()*2.5;
+      this.position.set(Math.cos(a)*rr, Math.sin(a)*rr, -3 - Math.random()*35);
+    } else {
+      const a = Math.random()*Math.PI*2;
+      const rr = 0.8 + Math.random()*2.5;
+      this.position.set(Math.cos(a)*rr, Math.sin(a)*rr, -40 - Math.random()*8);
+    }
+  }
+  update(t, dt, flowSpeed){
+    // Move forward toward camera with the flow
+    this.position.z += dt * flowSpeed * 0.8 * (0.7 + this.spinSpeed * 0.3);
+    
+    // Sideways drift from slide velocity
+    this.position.x -= slide.vx * dt * 0.6;
+    this.position.y += slide.vy * dt * 0.6;
+    
+    // Curve influence — the path bends, so presences appear to be on the curve
+    this.position.x += path.curX * dt * 0.3;
+    this.position.y += path.curY * dt * 0.3;
+    
+    // Gentle orbiting drift
+    const orbital = t * 0.1 + this.spinSeed;
+    this.position.x += Math.sin(orbital) * dt * 0.08;
+    this.position.y += Math.cos(orbital * 1.3) * dt * 0.08;
+    
+    if(this.position.z > 1) this.respawn(false);
+    
+    this.mesh.position.copy(this.position);
+    
+    // Scale by depth — closer = bigger (gives "passing through" feel)
+    const depth = Math.max(0.05, -this.position.z);
+    const proximity = Math.max(0, 1.0 - depth/25);
+    const finalScale = this.scale * state.p4dSz * (0.3 + (1-proximity)*1.5);
+    // Hmm, that's wrong. Want: small far away, BIG close. So big when proximity high.
+    const realScale = this.scale * state.p4dSz * (0.2 + proximity * 1.5);
+    this.mesh.scale.setScalar(realScale);
+    
+    // 4D rotation
+    const angle = this.spinSeed + t * this.spinSpeed * state.p4dRot;
+    const positions = this.geo.attributes.position.array;
+    const edges = this.def.edges;
+    const verts = this.def.verts;
+    const transformed = verts.map(v => project4(rotate4D(v, angle)));
+    for(let i=0;i<edges.length;i++){
+      const pa = transformed[edges[i][0]];
+      const pb = transformed[edges[i][1]];
+      const o = i*6;
+      positions[o]   = pa[0]; positions[o+1] = pa[1]; positions[o+2] = pa[2];
+      positions[o+3] = pb[0]; positions[o+4] = pb[1]; positions[o+5] = pb[2];
+    }
+    // Zero unused tail
+    for(let i=edges.length*6;i<positions.length;i++) positions[i] = 0;
+    this.geo.attributes.position.needsUpdate = true;
+    this.geo.setDrawRange(0, edges.length*2);
+    
+    // Color from palette
+    const baseC = getPalCol(this.colIdx);
+    this.mat.color.copy(baseC).multiplyScalar(0.7 + proximity*0.6);
+    this.mat.opacity = 0.35 + proximity*0.65;
+  }
+  dispose(){ scene.remove(this.mesh); this.geo.dispose(); this.mat.dispose(); }
+}
+
+let presences = [];
+function rebuildPresences(){
+  presences.forEach(p => p.dispose());
+  presences = [];
+  for(let i=0;i<state.p4d;i++) presences.push(new Presence4D());
+  presences.forEach(p => p.mesh.visible = state.layers.polytopes);
+}
+rebuildPresences();
+
+// ──────────────────────────────────────────────────────────
+// MYCELIUM NEURAL NETWORK
+// Nodes drift in the tunnel, connect to nearby nodes via glowing
+// edges. Pulses travel along edges. Each node also pulses size.
+// ──────────────────────────────────────────────────────────
+class MyceliumNet {
+  constructor(){
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    
+    // Nodes — as points (bigger, brighter)
+    this.nodesGeo = new THREE.BufferGeometry();
+    this.nodesMat = new THREE.PointsMaterial({
+      size: 0.14, vertexColors:true, transparent:true, opacity:1.0,
+      blending:THREE.AdditiveBlending, depthWrite:false, sizeAttenuation:true
+    });
+    this.nodesMesh = new THREE.Points(this.nodesGeo, this.nodesMat);
+    this.group.add(this.nodesMesh);
+    
+    // Edges — pre-allocate big buffer; bright and thick-looking via additive blend
+    this.MAX_EDGES = 600;
+    this.edgesGeo = new THREE.BufferGeometry();
+    this.edgesGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.MAX_EDGES*6), 3));
+    this.edgesGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.MAX_EDGES*6), 3));
+    this.edgesMat = new THREE.LineBasicMaterial({
+      vertexColors:true, transparent:true, opacity:1.0,
+      blending:THREE.AdditiveBlending, depthWrite:false
+    });
+    this.edgesMesh = new THREE.LineSegments(this.edgesGeo, this.edgesMat);
+    this.group.add(this.edgesMesh);
+    
+    // Pulses — bright traveling firings
+    this.MAX_PULSES = 80;
+    this.pulsesGeo = new THREE.BufferGeometry();
+    this.pulsesGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.MAX_PULSES*3), 3));
+    this.pulsesGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.MAX_PULSES*3), 3));
+    this.pulsesMat = new THREE.PointsMaterial({
+      size:0.32, vertexColors:true, transparent:true, opacity:1.0,
+      blending:THREE.AdditiveBlending, depthWrite:false, sizeAttenuation:true
+    });
+    this.pulsesMesh = new THREE.Points(this.pulsesGeo, this.pulsesMat);
+    this.group.add(this.pulsesMesh);
+    
+    this.nodes = [];
+    this.pulses = [];
+    this.rebuild();
+  }
+  rebuild(){
+    this.nodes = [];
+    const count = state.myc;
+    // Allocate node geo buffers
+    const posArr = new Float32Array(count*3);
+    const colArr = new Float32Array(count*3);
+    for(let i=0;i<count;i++){
+      const a = Math.random()*Math.PI*2;
+      const rr = 0.4 + Math.random()*1.8;
+      const node = {
+        x: Math.cos(a)*rr,
+        y: Math.sin(a)*rr,
+        z: -1.5 - Math.random()*25,
+        phase: Math.random()*Math.PI*2,
+        col: Math.floor(Math.random()*3),
+        seed: Math.random()
+      };
+      this.nodes.push(node);
+      posArr[i*3]   = node.x;
+      posArr[i*3+1] = node.y;
+      posArr[i*3+2] = node.z;
+      const c = palettes[state.paletteIdx][1][node.col];
+      colArr[i*3] = c[0]; colArr[i*3+1] = c[1]; colArr[i*3+2] = c[2];
+    }
+    this.nodesGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    this.nodesGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+    
+    this.pulses = [];
+  }
+  spawnPulse(){
+    // pick a random edge from our last-known connections
+    if(!this._lastConnections || this._lastConnections.length === 0) return;
+    if(this.pulses.length >= this.MAX_PULSES) return;
+    const [a, b] = this._lastConnections[Math.floor(Math.random() * this._lastConnections.length)];
+    this.pulses.push({fromIdx: a, toIdx: b, t: 0, speed: 0.5 + Math.random()*1.2, colIdx: Math.floor(Math.random()*3)});
+  }
+  update(t, dt, flowSpeed){
+    if(this.nodes.length === 0) return;
+    
+    // ─── Update node positions: drift with flow ───
+    const nodePos = this.nodesGeo.attributes.position.array;
+    const nodeCol = this.nodesGeo.attributes.color.array;
+    for(let i=0;i<this.nodes.length;i++){
+      const n = this.nodes[i];
+      n.z += dt * flowSpeed * 0.6;
+      n.x -= slide.vx * dt * 0.4;
+      n.y += slide.vy * dt * 0.4;
+      // Path curve influence
+      n.x += path.curX * dt * 0.2;
+      n.y += path.curY * dt * 0.2;
+      // Tiny breathing drift
+      n.x += Math.sin(t*0.4 + n.seed*6.28) * dt * 0.04;
+      n.y += Math.cos(t*0.3 + n.seed*6.28) * dt * 0.04;
+      // Recycle
+      if(n.z > 1){
+        const a = Math.random()*Math.PI*2;
+        const rr = 0.4 + Math.random()*1.8;
+        n.x = Math.cos(a)*rr;
+        n.y = Math.sin(a)*rr;
+        n.z = -25 - Math.random()*5;
+        n.phase = Math.random()*Math.PI*2;
+        n.col = Math.floor(Math.random()*3);
+      }
+      nodePos[i*3]   = n.x;
+      nodePos[i*3+1] = n.y;
+      nodePos[i*3+2] = n.z;
+      // Pulse the color brightness — neural firing feel
+      const pulse = 0.8 + 0.5 * (0.5 + 0.5*Math.sin(t*state.mpls*2.0 + n.phase));
+      const c = palettes[state.paletteIdx][1][n.col];
+      nodeCol[i*3]   = c[0] * pulse * 1.4;
+      nodeCol[i*3+1] = c[1] * pulse * 1.4;
+      nodeCol[i*3+2] = c[2] * pulse * 1.4;
+    }
+    this.nodesGeo.attributes.position.needsUpdate = true;
+    this.nodesGeo.attributes.color.needsUpdate = true;
+    this.nodesMat.size = 0.14 + 0.08*Math.sin(t*2.0);
+    
+    // ─── Connections: find pairs within range ───
+    const range = state.mrng * 1.6;
+    const rangeSq = range * range;
+    const edgePos = this.edgesGeo.attributes.position.array;
+    const edgeCol = this.edgesGeo.attributes.color.array;
+    let edgeCount = 0;
+    const connections = [];
+    
+    // O(n^2) but with small n (≤200) it's fine
+    const N = this.nodes.length;
+    for(let i = 0; i < N && edgeCount < this.MAX_EDGES; i++){
+      const a = this.nodes[i];
+      for(let j = i+1; j < N && edgeCount < this.MAX_EDGES; j++){
+        const b = this.nodes[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const dz = a.z - b.z;
+        const dSq = dx*dx + dy*dy + dz*dz;
+        if(dSq < rangeSq){
+          const d = Math.sqrt(dSq);
+          // Strength fades with distance
+          const strength = 1.0 - d / range;
+          const o = edgeCount * 6;
+          edgePos[o]   = a.x; edgePos[o+1] = a.y; edgePos[o+2] = a.z;
+          edgePos[o+3] = b.x; edgePos[o+4] = b.y; edgePos[o+5] = b.z;
+          const ca = palettes[state.paletteIdx][1][a.col];
+          const cb = palettes[state.paletteIdx][1][b.col];
+          const flicker = 0.6 + 0.6 * Math.sin(t*state.mpls*1.5 + a.phase + b.phase);
+          const intensity = strength * (0.7 + 0.8 * flicker) * 1.4;
+          edgeCol[o]   = ca[0] * intensity;
+          edgeCol[o+1] = ca[1] * intensity;
+          edgeCol[o+2] = ca[2] * intensity;
+          edgeCol[o+3] = cb[0] * intensity;
+          edgeCol[o+4] = cb[1] * intensity;
+          edgeCol[o+5] = cb[2] * intensity;
+          connections.push([i, j]);
+          edgeCount++;
+        }
+      }
+    }
+    // Zero the unused tail
+    for(let i = edgeCount*6; i < edgePos.length; i++){ edgePos[i] = 0; edgeCol[i] = 0; }
+    this.edgesGeo.attributes.position.needsUpdate = true;
+    this.edgesGeo.attributes.color.needsUpdate = true;
+    this.edgesGeo.setDrawRange(0, edgeCount*2);
+    this._lastConnections = connections;
+    
+    // ─── Spawn new pulses occasionally ───
+    if(Math.random() < dt * 4 * state.mpls) this.spawnPulse();
+    
+    // ─── Update pulses ───
+    const pulsePos = this.pulsesGeo.attributes.position.array;
+    const pulseColArr = this.pulsesGeo.attributes.color.array;
+    for(let i=0;i<this.MAX_PULSES;i++){
+      pulsePos[i*3] = 999; pulsePos[i*3+1] = 999; pulsePos[i*3+2] = 999;
+      pulseColArr[i*3] = 0; pulseColArr[i*3+1] = 0; pulseColArr[i*3+2] = 0;
+    }
+    let alive = [];
+    for(const p of this.pulses){
+      p.t += dt * p.speed * state.mpls;
+      if(p.t >= 1 || p.fromIdx >= this.nodes.length || p.toIdx >= this.nodes.length){
+        continue;
+      }
+      alive.push(p);
+    }
+    this.pulses = alive;
+    for(let i=0;i<this.pulses.length && i < this.MAX_PULSES;i++){
+      const p = this.pulses[i];
+      const a = this.nodes[p.fromIdx];
+      const b = this.nodes[p.toIdx];
+      if(!a || !b) continue;
+      const tt = p.t;
+      pulsePos[i*3]   = a.x + (b.x - a.x) * tt;
+      pulsePos[i*3+1] = a.y + (b.y - a.y) * tt;
+      pulsePos[i*3+2] = a.z + (b.z - a.z) * tt;
+      const c = palettes[state.paletteIdx][1][p.colIdx];
+      const bri = Math.sin(tt * Math.PI); // brightest at midpoint
+      pulseColArr[i*3]   = c[0] * (0.8 + bri * 1.5);
+      pulseColArr[i*3+1] = c[1] * (0.8 + bri * 1.5);
+      pulseColArr[i*3+2] = c[2] * (0.8 + bri * 1.5);
+    }
+    this.pulsesGeo.attributes.position.needsUpdate = true;
+    this.pulsesGeo.attributes.color.needsUpdate = true;
+    this.pulsesMat.size = 0.28 + 0.14*Math.sin(t*4);
+  }
+  dispose(){
+    scene.remove(this.group);
+    this.nodesGeo.dispose(); this.nodesMat.dispose();
+    this.edgesGeo.dispose(); this.edgesMat.dispose();
+    this.pulsesGeo.dispose(); this.pulsesMat.dispose();
+  }
+  setVisible(v){
+    this.nodesMesh.visible = v;
+    this.edgesMesh.visible = v;
+    this.pulsesMesh.visible = v;
+  }
+}
+let myc = new MyceliumNet();
+myc.setVisible(state.layers.mycelium);
+
+// ──────────────────────────────────────────────────────────
+// SLIDE INPUT
+// ──────────────────────────────────────────────────────────
+const slide = { x:0, y:0, vx:0, vy:0, active:false, lastX:0, lastY:0, pointerId:null };
+const slidepad = document.getElementById('slidepad');
+const slideTrail = document.getElementById('slideTrail');
+
+slidepad.addEventListener('pointerdown', e => {
+  if(e.target !== slidepad) return;
+  slide.active = true; slide.pointerId = e.pointerId;
+  slide.lastX = e.clientX; slide.lastY = e.clientY;
+  slidepad.setPointerCapture(e.pointerId);
+  slideTrail.style.left = e.clientX + 'px';
+  slideTrail.style.top = e.clientY + 'px';
+  slideTrail.classList.add('active');
+  e.preventDefault();
+});
+slidepad.addEventListener('pointermove', e => {
+  if(!slide.active || e.pointerId !== slide.pointerId) return;
+  const dx = (e.clientX - slide.lastX) / window.innerWidth;
+  const dy = (e.clientY - slide.lastY) / window.innerHeight;
+  slide.x += dx * state.slide;
+  slide.y += dy * state.slide;
+  slide.x = Math.max(-1.5, Math.min(1.5, slide.x));
+  slide.y = Math.max(-1.5, Math.min(1.5, slide.y));
+  slide.vx = slide.vx * 0.7 + dx * 8;
+  slide.vy = slide.vy * 0.7 + dy * 8;
+  slide.lastX = e.clientX; slide.lastY = e.clientY;
+  slideTrail.style.left = e.clientX + 'px';
+  slideTrail.style.top = e.clientY + 'px';
+  e.preventDefault();
+});
+const slideEnd = e => {
+  if(e.pointerId !== slide.pointerId) return;
+  slide.active = false; slide.pointerId = null;
+  slideTrail.classList.remove('active');
+};
+slidepad.addEventListener('pointerup', slideEnd);
+slidepad.addEventListener('pointercancel', slideEnd);
+
+// ──────────────────────────────────────────────────────────
+// THROTTLE
+// ──────────────────────────────────────────────────────────
+const throttleEl = document.getElementById('throttle');
+const throttleFill = document.getElementById('throttleFill');
+const throttleVal = document.getElementById('throttleVal');
+let throttleActive = false, throttlePtr = null;
+const updateThrottle = clientY => {
+  const rect = throttleEl.getBoundingClientRect();
+  let t = 1 - (clientY - rect.top) / rect.height;
+  t = Math.max(0, Math.min(1, t));
+  state.throttle = t;
+  throttleFill.style.height = (t*100) + '%';
+  throttleVal.textContent = t.toFixed(2);
+};
+throttleEl.addEventListener('pointerdown', e => {
+  throttleActive = true; throttlePtr = e.pointerId;
+  throttleEl.setPointerCapture(e.pointerId);
+  updateThrottle(e.clientY);
+  e.preventDefault();
+});
+throttleEl.addEventListener('pointermove', e => {
+  if(throttleActive && e.pointerId === throttlePtr){ updateThrottle(e.clientY); e.preventDefault(); }
+});
+throttleEl.addEventListener('pointerup', e => {
+  if(e.pointerId === throttlePtr){ throttleActive = false; throttlePtr = null; }
+});
+
+// ──────────────────────────────────────────────────────────
+// UI
+// ──────────────────────────────────────────────────────────
+function showEffect(name){
+  const el = document.getElementById('effectName');
+  el.innerHTML = effectInfo[name].name + '<small>' + effectInfo[name].sub + '</small>';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2800);
+}
+function showWhisper(){
+  const el = document.getElementById('whisper');
+  el.textContent = '— ' + whispers[Math.floor(Math.random()*whispers.length)] + ' —';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4500);
+}
+function setEffect(fx){
+  state.fx = fx;
+  liquidMat.uniforms.uFx.value = effectMap[fx];
+  document.querySelectorAll('[data-fx]').forEach(b => b.classList.remove('on'));
+  const btn = document.querySelector('[data-fx="' + fx + '"]');
+  if(btn) btn.classList.add('on');
+  showEffect(fx);
+  if(Math.random() < 0.4) showWhisper();
+}
+document.querySelectorAll('[data-fx]').forEach(b => {
+  b.addEventListener('click', () => setEffect(b.dataset.fx));
+});
+
+document.getElementById('btnRandom').addEventListener('click', () => {
+  const fxKeys = Object.keys(effectMap);
+  let next = fxKeys[Math.floor(Math.random()*fxKeys.length)];
+  while(next === state.fx) next = fxKeys[Math.floor(Math.random()*fxKeys.length)];
+  setEffect(next);
+  setPalette(Math.floor(Math.random()*palettes.length));
+});
+document.getElementById('btnPalette').addEventListener('click', () => {
+  setPalette(state.paletteIdx + 1);
+});
+document.getElementById('btnPause').addEventListener('click', () => {
+  state.paused = !state.paused;
+  document.getElementById('btnPause').textContent = state.paused ? '⏵' : '⏸';
+  document.getElementById('btnPause').classList.toggle('on', state.paused);
+  document.getElementById('hudSub').textContent = state.paused ? 'frozen' : 'flowing';
+});
+document.getElementById('btnSettings').addEventListener('click', () => {
+  document.getElementById('panel').classList.toggle('open');
+});
+
+// Layer toggles
+document.querySelectorAll('[data-layer]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const layer = btn.dataset.layer;
+    state.layers[layer] = !state.layers[layer];
+    btn.classList.toggle('on', state.layers[layer]);
+    if(layer === 'bubbles' && bubbles) bubbles.visible = state.layers.bubbles;
+    if(layer === 'polytopes') presences.forEach(p => p.mesh.visible = state.layers.polytopes);
+    if(layer === 'mycelium') myc.setVisible(state.layers.mycelium);
+    // curves layer affects path drift in the loop
+  });
+});
+
+// Path mode buttons
+document.querySelectorAll('[data-pmode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-pmode]').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    state.pathMode = btn.dataset.pmode;
+    path.phase = 0; // restart parametric trace
+  });
+});
+
+// Collapse / show all UI
+const cleanToggle = document.getElementById('cleanToggle');
+cleanToggle.addEventListener('click', () => {
+  document.body.classList.toggle('clean');
+  cleanToggle.textContent = document.body.classList.contains('clean') ? '⊞' : '⊟';
+});
+
+// Bind sliders
+const bind = (id, key, fmt) => {
+  const el = document.getElementById(id);
+  const out = document.getElementById('v' + id.charAt(0).toUpperCase() + id.slice(1));
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    state[key] = v;
+    if(out) out.textContent = fmt ? fmt(v) : v.toFixed(2);
+  });
+};
+bind('rad','rad'); bind('wave','wave'); bind('wspd','wspd'); bind('twist','twist');
+bind('cstr','cstr'); bind('cspd','cspd'); bind('cvar','cvar');
+bind('irid','irid'); bind('hue','hue'); bind('bri','bri'); bind('glow','glow');
+bind('p4dSz','p4dSz'); bind('p4dRot','p4dRot');
+bind('mpls','mpls'); bind('mrng','mrng');
+bind('bsz','bsz'); bind('slide','slide');
+bind('fov','fov', v => Math.round(v));
+
+// Opacity sliders — bind to state.opacity dict
+['opBub','opP4d','opMyc','opLiq'].forEach(id => {
+  const el = document.getElementById(id);
+  const out = document.getElementById('v' + id.charAt(0).toUpperCase() + id.slice(1));
+  const key = id.replace('op','').toLowerCase();
+  const map = {bub:'bub', p4d:'p4d', myc:'myc', liq:'liq'};
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    state.opacity[map[key]] = v;
+    if(out) out.textContent = v.toFixed(2);
+  });
+});
+document.getElementById('fov').addEventListener('input', () => {
+  camera.fov = state.fov; camera.updateProjectionMatrix();
+});
+document.getElementById('p4d').addEventListener('input', e => {
+  state.p4d = parseInt(e.target.value);
+  document.getElementById('vP4d').textContent = state.p4d;
+  rebuildPresences();
+});
+document.getElementById('myc').addEventListener('input', e => {
+  state.myc = parseInt(e.target.value);
+  document.getElementById('vMyc').textContent = state.myc;
+  myc.rebuild();
+});
+document.getElementById('bub').addEventListener('input', e => {
+  state.bub = parseInt(e.target.value);
+  document.getElementById('vBub').textContent = state.bub;
+  buildBubbles();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => location.reload());
+document.getElementById('snapBtn').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = 'mycelium-tunnel-' + Date.now() + '.png';
+  link.href = canvas.toDataURL();
+  link.click();
+});
+document.getElementById('enterBtn').addEventListener('click', () => {
+  document.getElementById('veil').classList.add('gone');
+  setTimeout(showWhisper, 1500);
+});
+
+// ──────────────────────────────────────────────────────────
+// MAIN LOOP
+// ──────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+let simTime = 0;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if(!state.paused) simTime += dt;
+  
+  // Slide decay
+  slide.vx *= Math.pow(0.001, dt);
+  slide.vy *= Math.pow(0.001, dt);
+  if(!slide.active){
+    slide.x *= Math.pow(0.4, dt);
+    slide.y *= Math.pow(0.4, dt);
+  }
+  
+  // Palette interp
+  curColA.lerp(tgtColA, dt*1.2);
+  curColB.lerp(tgtColB, dt*1.2);
+  curColC.lerp(tgtColC, dt*1.2);
+  
+  // ─── PATH ───
+  if(state.layers.curves){
+    // Advance path phase for parametric modes
+    path.phase += dt * state.cspd * 0.5;
+    
+    if(state.pathMode === 'random'){
+      path.retargetIn -= dt * state.cspd;
+      if(path.retargetIn <= 0) repickPathTarget();
+      const easeRate = dt * state.cspd * 0.5;
+      path.curX += (path.tgtX - path.curX) * easeRate;
+      path.curY += (path.tgtY - path.curY) * easeRate;
+    } else {
+      // Parametric: compute target from current phase, ease toward it
+      const fn = pathFns[state.pathMode] || pathFns.straight;
+      const target = fn(path.phase);
+      const easeRate = dt * state.cspd * 2.0;
+      path.curX += (target.x - path.curX) * easeRate;
+      path.curY += (target.y - path.curY) * easeRate;
+    }
+  } else {
+    path.curX *= Math.pow(0.1, dt);
+    path.curY *= Math.pow(0.1, dt);
+  }
+  
+  // Shader uniforms
+  const u = liquidMat.uniforms;
+  u.uTime.value = simTime;
+  u.uAspect.value = window.innerWidth / window.innerHeight;
+  u.uSlide.value.set(slide.x, -slide.y);
+  u.uSlideVel.value.set(slide.vx, -slide.vy);
+  u.uThrottle.value = state.throttle;
+  u.uRad.value = state.rad;
+  u.uWave.value = state.wave;
+  u.uWspd.value = state.wspd;
+  u.uTwist.value = state.twist;
+  u.uCurveX.value = path.curX * state.cstr * 0.4;
+  u.uCurveY.value = path.curY * state.cstr * 0.4;
+  u.uIrid.value = state.irid;
+  u.uHue.value = state.hue;
+  u.uSat.value = state.sat;
+  u.uBri.value = state.bri * state.opacity.liq;
+  u.uGlow.value = state.glow;
+  u.uColA.value.copy(curColA);
+  u.uColB.value.copy(curColB);
+  u.uColC.value.copy(curColC);
+  
+  // Meter
+  const flow = state.throttle * state.wspd + Math.abs(slide.vx) + Math.abs(slide.vy);
+  document.getElementById('meterBig').textContent = flow.toFixed(2);
+  
+  const flowSpeed = state.throttle * state.wspd * 8 + 2;
+  
+  // ─── BUBBLES ───
+  if(bubbles && bubbles.visible && !state.paused){
+    const pos = bubbles.geometry.attributes.position.array;
+    const col = bubbles.geometry.attributes.color.array;
+    const seeds = bubbles.geometry.userData.seeds;
+    const count = bubbles.geometry.userData.count;
+    for(let i=0;i<count;i++){
+      pos[i*3+2] += dt * flowSpeed * (0.5 + seeds[i]*1.5);
+      pos[i*3]   -= slide.vx * dt * 1.5 * (0.5 + seeds[i]*0.5);
+      pos[i*3+1] += slide.vy * dt * 1.5 * (0.5 + seeds[i]*0.5);
+      // Path curve drift
+      pos[i*3]   += path.curX * dt * 0.3;
+      pos[i*3+1] += path.curY * dt * 0.3;
+      const sp = simTime*0.3 + seeds[i]*6.28;
+      pos[i*3]   += Math.sin(sp + pos[i*3+2]*0.3) * dt * 0.15;
+      pos[i*3+1] += Math.cos(sp + pos[i*3+2]*0.3) * dt * 0.15;
+      if(pos[i*3+2] > 0.5){
+        const a = Math.random()*Math.PI*2;
+        const rr = 0.4 + Math.random()*1.8;
+        pos[i*3]   = Math.cos(a)*rr;
+        pos[i*3+1] = Math.sin(a)*rr;
+        pos[i*3+2] = -40 - Math.random()*10;
+        const palIdx = Math.floor(Math.random()*3);
+        const cc = palettes[state.paletteIdx][1][palIdx];
+        const dim = 0.5 + Math.random()*0.5;
+        col[i*3]=cc[0]*dim; col[i*3+1]=cc[1]*dim; col[i*3+2]=cc[2]*dim;
+      }
+    }
+    bubbles.geometry.attributes.position.needsUpdate = true;
+    bubbles.geometry.attributes.color.needsUpdate = true;
+    bubbles.material.size = 0.08 * state.bsz * (0.7 + Math.sin(simTime*4)*0.2);
+    bubbles.material.opacity = 0.9 * state.opacity.bub;
+  }
+  
+  // ─── 4D PRESENCES ───
+  if(state.layers.polytopes && !state.paused){
+    for(const p of presences){
+      try {
+        p.update(simTime, dt, flowSpeed);
+        p.mat.opacity *= state.opacity.p4d;
+      } catch(e){}
+    }
+  }
+  
+  // ─── MYCELIUM ───
+  if(state.layers.mycelium && !state.paused){
+    try {
+      myc.update(simTime, dt, flowSpeed);
+      myc.nodesMat.opacity = state.opacity.myc;
+      myc.edgesMat.opacity = state.opacity.myc;
+      myc.pulsesMat.opacity = state.opacity.myc;
+    } catch(e){}
+  }
+  
+  // RENDER
+  renderer.autoClear = true;
+  renderer.render(liquidScene, liquidCam);
+  renderer.autoClear = false;
+  renderer.clearDepth();
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  liquidMat.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
+});
+
+document.addEventListener('touchmove', e => { if(e.target === document.body || e.target === slidepad) e.preventDefault(); }, {passive:false});
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+</script>
+</body>
+</html>
